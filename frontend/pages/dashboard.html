@@ -1,21 +1,21 @@
 <div class="dashboard-container">
     <div class="dashboard-header">
         <div class="header-left">
-            <h1>แดชบอร์ด</h1>
-            <p class="dashboard-subtitle">ภาพรวมการใช้งานระบบ</p>
+            <h1 data-i18n="dashboard.title">แดชบอร์ด</h1>
+            <p class="dashboard-subtitle" data-i18n="dashboard.subtitle">ภาพรวมการใช้งานระบบ</p>
         </div>
-        <button id="refresh-dashboard" class="btn-refresh" title="รีเฟรชข้อมูล">
+        <button id="refresh-dashboard" class="btn-refresh" data-i18n-title="dashboard.refreshTitle" title="รีเฟรชข้อมูล">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/>
                 <path d="M21 3v5h-5"/>
             </svg>
-            <span>รีเฟรช</span>
+            <span data-i18n="dashboard.refresh">รีเฟรช</span>
         </button>
     </div>
 
     <div id="dashboard-loading" class="dashboard-loading">
         <div class="spinner"></div>
-        <p>กำลังโหลดข้อมูล...</p>
+        <p data-i18n="dashboard.loading">กำลังโหลดข้อมูล...</p>
     </div>
 
     <div id="dashboard-error" class="dashboard-error" style="display: none;">
@@ -24,11 +24,63 @@
             <line x1="12" y1="8" x2="12" y2="12"/>
             <line x1="12" y1="16" x2="12.01" y2="16"/>
         </svg>
-        <p>ไม่สามารถโหลดข้อมูลแดชบอร์ดได้</p>
-        <button id="retry-dashboard" class="btn-retry">ลองใหม่</button>
+        <p data-i18n="dashboard.errorLoad">ไม่สามารถโหลดข้อมูลแดชบอร์ดได้</p>
+        <button id="retry-dashboard" class="btn-retry" data-i18n="dashboard.retry">ลองใหม่</button>
     </div>
 
     <div id="dashboard-content" class="dashboard-content" style="display: none;">
+        <div class="ai-limit-banner" id="ai-limit-banner">
+            <div class="ai-limit-banner-top">
+                <div class="ai-limit-banner-title-wrap">
+                    <div class="ai-limit-banner-icon">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 2v4"/>
+                            <path d="M12 18v4"/>
+                            <path d="M4.93 4.93l2.83 2.83"/>
+                            <path d="M16.24 16.24l2.83 2.83"/>
+                            <path d="M2 12h4"/>
+                            <path d="M18 12h4"/>
+                            <path d="M4.93 19.07l2.83-2.83"/>
+                            <path d="M16.24 7.76l2.83-2.83"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h2 class="ai-limit-banner-title" data-i18n="aiLimit.dashboardTitle">สถานะและการใช้ Token ของ AI</h2>
+                        <div class="ai-limit-banner-model" id="ai-dash-model">-</div>
+                    </div>
+                </div>
+                <span class="ai-limit-badge status-ok" id="ai-dash-status-badge">-</span>
+            </div>
+            <div class="ai-limit-grid">
+                <div class="ai-limit-metric">
+                    <div class="ai-limit-metric-label" data-i18n="aiLimit.tokensToday">Token ใช้ไปวันนี้</div>
+                    <div class="ai-limit-metric-value" id="ai-dash-tokens-today">-</div>
+                    <div class="ai-limit-metric-sub" id="ai-dash-tokens-today-sub">-</div>
+                </div>
+                <div class="ai-limit-metric">
+                    <div class="ai-limit-metric-label" data-i18n="aiLimit.tokensTotal">Token สะสมทั้งหมด</div>
+                    <div class="ai-limit-metric-value" id="ai-dash-tokens-total">-</div>
+                    <div class="ai-limit-metric-sub" id="ai-dash-tokens-total-sub">-</div>
+                </div>
+                <div class="ai-limit-metric">
+                    <div class="ai-limit-metric-label" data-i18n="aiLimit.limitLabel">ลิมิต / คงเหลือ</div>
+                    <div class="ai-limit-metric-value" id="ai-dash-limit-val">-</div>
+                    <div class="ai-limit-metric-sub" id="ai-dash-limit-sub">-</div>
+                </div>
+                <div class="ai-limit-metric">
+                    <div class="ai-limit-metric-label" data-i18n="aiLimit.rateLimitLabel">สถานะติดลิมิต</div>
+                    <div class="ai-limit-metric-value" id="ai-dash-rate-status">-</div>
+                    <div class="ai-limit-metric-sub" id="ai-dash-rate-sub">-</div>
+                </div>
+            </div>
+            <div class="ai-limit-progress-wrap" id="ai-dash-progress-wrap" style="display: none;">
+                <div class="ai-limit-progress-track">
+                    <div class="ai-limit-progress-fill" id="ai-dash-progress-fill" style="width: 0%;"></div>
+                </div>
+                <div class="ai-limit-progress-text" id="ai-dash-progress-text"></div>
+            </div>
+        </div>
+
         <div class="stats-grid">
             <div class="stat-card">
                 <div class="stat-icon">
@@ -38,7 +90,7 @@
                 </div>
                 <div class="stat-content">
                     <div class="stat-value" id="stat-total-chats">-</div>
-                    <div class="stat-label">จำนวนการสนทนาทั้งหมด</div>
+                    <div class="stat-label" data-i18n="dashboard.statTotalChats">จำนวนการสนทนาทั้งหมด</div>
                 </div>
             </div>
             <div class="stat-card">
@@ -52,7 +104,7 @@
                 </div>
                 <div class="stat-content">
                     <div class="stat-value" id="stat-total-sessions">-</div>
-                    <div class="stat-label">จำนวนผู้ใช้งาน (เซสชัน)</div>
+                    <div class="stat-label" data-i18n="dashboard.statTotalSessions">จำนวนผู้ใช้งาน (เซสชัน)</div>
                 </div>
             </div>
             <div class="stat-card">
@@ -64,7 +116,7 @@
                 </div>
                 <div class="stat-content">
                     <div class="stat-value" id="stat-total-searches">-</div>
-                    <div class="stat-label">จำนวนการค้นหาทั้งหมด</div>
+                    <div class="stat-label" data-i18n="dashboard.statTotalSearches">จำนวนการค้นหาทั้งหมด</div>
                 </div>
             </div>
             <div class="stat-card">
@@ -76,7 +128,7 @@
                 </div>
                 <div class="stat-content">
                     <div class="stat-value" id="stat-unique-keywords">-</div>
-                    <div class="stat-label">คำค้นหาที่ไม่ซ้ำ</div>
+                    <div class="stat-label" data-i18n="dashboard.statUniqueKeywords">คำค้นหาที่ไม่ซ้ำ</div>
                 </div>
             </div>
         </div>
@@ -87,7 +139,7 @@
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
                     </svg>
-                    การใช้งานรายวัน (7 วัน)
+                    <span data-i18n="dashboard.chartDailyUsage">การใช้งานรายวัน (7 วัน)</span>
                 </h3>
                 <div class="chart-wrapper">
                     <canvas id="dailyUsageChart"></canvas>
@@ -100,7 +152,7 @@
                         <line x1="12" y1="20" x2="12" y2="4"/>
                         <line x1="6" y1="20" x2="6" y2="14"/>
                     </svg>
-                    การค้นหารายวัน (7 วัน)
+                    <span data-i18n="dashboard.chartDailySearches">การค้นหารายวัน (7 วัน)</span>
                 </h3>
                 <div class="chart-wrapper">
                     <canvas id="dailySearchesChart"></canvas>
@@ -112,7 +164,7 @@
                         <circle cx="12" cy="12" r="10"/>
                         <polyline points="12 6 12 12 16 14"/>
                     </svg>
-                    การใช้งานตามชั่วโมง (7 วัน)
+                    <span data-i18n="dashboard.chartHourlyUsage">การใช้งานตามชั่วโมง (7 วัน)</span>
                 </h3>
                 <div class="chart-wrapper">
                     <canvas id="hourlyUsageChart"></canvas>
@@ -123,7 +175,7 @@
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
                     </svg>
-                    คำค้นหายอดนิยม (Top Searches)
+                    <span data-i18n="dashboard.chartTopSearches">คำค้นหายอดนิยม (Top Searches)</span>
                 </h3>
                 <div class="chart-wrapper">
                     <canvas id="topSearchesChart"></canvas>
@@ -136,7 +188,7 @@
                         <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
                         <line x1="12" y1="22.08" x2="12" y2="12"/>
                     </svg>
-                    แหล่งที่มาของคำตอบ
+                    <span data-i18n="dashboard.chartSourceBreakdown">แหล่งที่มาของคำตอบ</span>
                 </h3>
                 <div class="chart-wrapper">
                     <canvas id="sourceBreakdownChart"></canvas>

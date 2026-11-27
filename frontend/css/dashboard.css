@@ -184,6 +184,137 @@
     }
 }
 
+/* ========== AI Limit Banner ========== */
+.ai-limit-banner {
+    background: var(--white);
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-lg);
+    padding: 18px 22px;
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.ai-limit-banner-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.ai-limit-banner-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.ai-limit-banner-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: var(--radius-md);
+    background: var(--isu-red-light);
+    color: var(--isu-red);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.ai-limit-banner-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--gray-900);
+}
+
+.ai-limit-banner-model {
+    font-size: 12px;
+    color: var(--gray-500);
+    margin-top: 2px;
+}
+
+.ai-limit-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+}
+
+.ai-limit-metric {
+    background: var(--gray-50);
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-md);
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.ai-limit-metric-label {
+    font-size: 12px;
+    color: var(--gray-500);
+    font-weight: 600;
+}
+
+.ai-limit-metric-value {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--gray-900);
+}
+
+.ai-limit-metric-sub {
+    font-size: 12px;
+    color: var(--gray-500);
+}
+
+.ai-limit-progress-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.ai-limit-progress-track {
+    width: 100%;
+    height: 8px;
+    background: var(--gray-200);
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.ai-limit-progress-fill {
+    height: 100%;
+    background: #10b981;
+    border-radius: 999px;
+    transition: width 0.3s ease, background-color 0.3s ease;
+}
+
+.ai-limit-progress-fill.status-warning {
+    background: #f59e0b;
+}
+
+.ai-limit-progress-fill.status-limit_reached {
+    background: #ef4444;
+}
+
+.ai-limit-progress-text {
+    font-size: 12px;
+    color: var(--gray-500);
+    text-align: right;
+}
+
+@media (max-width: 1024px) {
+    .ai-limit-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 600px) {
+    .ai-limit-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
 /* ========== KPI Stats Grid ========== */
 .stats-grid {
     display: grid;

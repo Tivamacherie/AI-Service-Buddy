@@ -7,6 +7,7 @@
 // ===============================
 
 let activeNavigationToken = 0;
+let currentPage = 'newchat';
 
 // ฟังก์ชันนี้ใช้โหลดหน้า HTML ที่ต้องการ
 async function loadPage(page) {
@@ -17,7 +18,11 @@ async function loadPage(page) {
 
     if (navigationToken !== activeNavigationToken) return navigationToken;
 
+    currentPage = page;
     mainContent.innerHTML = html;
+    if (typeof applyStaticTranslations === 'function') {
+        applyStaticTranslations(mainContent);
+    }
 
     setActiveSidebar(page);
 
@@ -79,6 +84,18 @@ function setupSidebarNavigation() {
 
 // เป็นจุดเริ่มต้นของโปรแกรม
 function bootApp() {
+    if (typeof loadChats === 'function') {
+        loadChats();
+    }
+    if (typeof setupHistoryActions === 'function') {
+        setupHistoryActions();
+    }
+    if (typeof setupLanguageSwitcher === 'function') {
+        setupLanguageSwitcher();
+    }
+    if (typeof setupAiLimitIndicator === 'function') {
+        setupAiLimitIndicator();
+    }
     setupSidebarNavigation();
 
     const activePage = document.querySelector('.sidebar-item.active[data-page]')?.dataset.page || 'newchat';

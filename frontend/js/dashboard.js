@@ -86,7 +86,7 @@ async function loadChartJs() {
 // Main Dashboard Loader
 // ===============================
 
-async function loadDashboard() {
+async function loadDashboard(forceRefresh = false) {
     console.log('[Dashboard] Loading dashboard...');
     showLoading();
 
@@ -97,6 +97,7 @@ async function loadDashboard() {
 
     try {
         await Promise.all([
+            loadAiLimitBanner(forceRefresh),
             loadStats(),
             loadDailyUsageChart(),
             loadDailySearchesChart(),
@@ -109,22 +110,24 @@ async function loadDashboard() {
         console.log('[Dashboard] All data loaded successfully');
     } catch (error) {
         console.error('[Dashboard] Failed to load dashboard:', error);
-        showError('ไม่สามารถโหลดข้อมูลแดชบอร์ดได้');
+        showError(t('dashboard.errorLoad'));
     }
 
     const refreshBtn = document.getElementById('refresh-dashboard');
-    if (refreshBtn) {
+    if (refreshBtn && !refreshBtn.dataset.bound) {
+        refreshBtn.dataset.bound = 'true';
         refreshBtn.addEventListener('click', () => {
             destroyCharts();
-            loadDashboard();
+            loadDashboard(true);
         });
     }
 
     const retryBtn = document.getElementById('retry-dashboard');
-    if (retryBtn) {
+    if (retryBtn && !retryBtn.dataset.bound) {
+        retryBtn.dataset.bound = 'true';
         retryBtn.addEventListener('click', () => {
             destroyCharts();
-            loadDashboard();
+            loadDashboard(true);
         });
     }
 
@@ -159,6 +162,114 @@ function destroyCharts() {
 // Stats Loading
 // ===============================
 
+async function loadAiLimitBanner(forceRefresh = false) {
+    try {
+        if (typeof getAiStatus !== 'function') return;
+        const data = await getAiStatus(forceRefresh);
+        if (typeof renderAiLimitIndicator === 'function') {
+            renderAiLimitIndicator(data);
+        }
+
+        const status = data.status || 'ok';
+        const usage = data.usage || {};
+        const provider = data.provider || {};
+        const dailyLimit = data.daily_token_limit ? Number(data.daily_token_limit) : null;
+
+        const modelEl = document.getElementById('ai-dash-model');
+        const badgeEl = document.getElementById('ai-dash-status-badge');
+        const todayEl = document.getElementById('ai-dash-tokens-today');
+        const todaySubEl = document.getElementById('ai-dash-tokens-today-sub');
+        const totalEl = document.getElementById('ai-dash-tokens-total');
+        const totalSubEl = document.getElementById('ai-dash-tokens-total-sub');
+        const limitEl = document.getElementById('ai-dash-limit-val');
+        const limitSubEl = document.getElementById('ai-dash-limit-sub');
+        const rateEl = document.getElementById('ai-dash-rate-status');
+        const rateSubEl = document.getElementById('ai-dash-rate-sub');
+        const progressWrap = document.getElementById('ai-dash-progress-wrap');
+        const progressFill = document.getElementById('ai-dash-progress-fill');
+        const progressText = document.getElementById('ai-dash-progress-text');
+
+        if (modelEl) modelEl.textContent = `${t('aiLimit.model')}: ${data.model || '-'}`;
+        if (badgeEl) {
+            badgeEl.className = `ai-limit-badge status-${status}`;
+            badgeEl.textContent = getAiStatusLabel(status);
+        }
+
+        const tokensToday = Number(usage.tokens_today) || 0;
+        const tokensTotal = Number(usage.tokens_total) || 0;
+        if (todayEl) {
+            todayEl.textContent = dailyLimit
+                ? `${formatNumber(tokensToday)} / ${formatNumber(dailyLimit)}`
+                : `${formatNumber(tokensToday)} tok`;
+        }
+        if (todaySubEl) {
+            todaySubEl.textContent = `${formatNumber(usage.prompt_tokens_today || 0)} in / ${formatNumber(usage.completion_tokens_today || 0)} out (${formatNumber(usage.requests_today || 0)} ${t('aiLimit.requests')})`;
+        }
+
+        if (totalEl) totalEl.textContent = `${formatNumber(tokensTotal)} tok`;
+        if (totalSubEl) {
+            totalSubEl.textContent = `${formatNumber(usage.requests_total || 0)} ${t('aiLimit.requests')} • ${formatNumber(usage.prompt_tokens_total || 0)} in / ${formatNumber(usage.completion_tokens_total || 0)} out`;
+        }
+
+        const maxOutText = `${t('aiLimit.maxOutput')}: ${formatNumber(data.max_output_tokens || 0)} tok`;
+        if (limitEl && limitSubEl) {
+            if (provider && provider.supported && typeof provider.limit === 'number') {
+                const remaining = typeof provider.limit_remaining === 'number' ? formatUsd(provider.limit_remaining) : '-';
+                limitEl.textContent = `${remaining} / ${formatUsd(provider.limit)}`;
+                limitSubEl.textContent = `${t('aiLimit.usedPrefix')} ${formatUsd(provider.usage || 0)} • ${maxOutText}`;
+            } else if (dailyLimit) {
+                const remTokens = Math.max(0, dailyLimit - tokensToday);
+                limitEl.textContent = `${formatNumber(remTokens)} tok`;
+                limitSubEl.textContent = `${t('aiLimit.remainingPrefix')} • ${maxOutText}`;
+            } else if (provider && provider.supported && provider.is_free_tier) {
+                limitEl.textContent = t('aiLimit.freeTier');
+                limitSubEl.textContent = maxOutText;
+            } else {
+                limitEl.textContent = t('aiLimit.unlimited');
+                limitSubEl.textContent = maxOutText;
+            }
+        }
+
+        const rateHitsToday = Number(usage.rate_limited_today) || 0;
+        const rateHitsTotal = Number(usage.rate_limited_total) || 0;
+        if (rateEl) {
+            rateEl.textContent =
+                status === 'limit_reached'
+                    ? t('aiLimit.hitLimit')
+                    : status === 'not_configured'
+                    ? t('aiLimit.noKey')
+                    : t('aiLimit.normal');
+        }
+        if (rateSubEl) {
+            rateSubEl.textContent = `${t('aiLimit.rateLimitHits')}: ${formatNumber(rateHitsToday)} (${formatNumber(rateHitsTotal)} total)`;
+        }
+
+        if (progressWrap && progressFill && progressText) {
+            let ratio = null;
+            let text = '';
+            if (provider && provider.supported && typeof provider.limit === 'number' && provider.limit > 0) {
+                const used = Number(provider.usage || 0);
+                ratio = Math.min(100, Math.max(0, (used / provider.limit) * 100));
+                text = `${t('aiLimit.keyLimit')}: ${formatUsd(used)} / ${formatUsd(provider.limit)} (${ratio.toFixed(1)}%)`;
+            } else if (dailyLimit && dailyLimit > 0) {
+                ratio = Math.min(100, Math.max(0, (tokensToday / dailyLimit) * 100));
+                text = `${t('aiLimit.tokensToday')}: ${formatNumber(tokensToday)} / ${formatNumber(dailyLimit)} tok (${ratio.toFixed(1)}%)`;
+            }
+
+            if (ratio !== null) {
+                progressWrap.style.display = 'flex';
+                progressFill.style.width = `${ratio}%`;
+                progressFill.className = `ai-limit-progress-fill status-${status}`;
+                progressText.textContent = text;
+            } else {
+                progressWrap.style.display = 'none';
+            }
+        }
+    } catch (error) {
+        console.error('[Dashboard] Failed to load AI limit banner:', error);
+    }
+}
+
 async function loadStats() {
     try {
         console.log('[Dashboard] Loading stats...');
@@ -192,18 +303,18 @@ async function loadDailyUsageChart() {
         const values = result.data.map((item) => item.count);
 
         if (labels.length === 0) {
-            renderEmptyChart('dailyUsageChart', 'ยังไม่มีข้อมูลการใช้งาน');
+            renderEmptyChart('dailyUsageChart', t('dashboard.noUsageData'));
             return;
         }
 
         if (typeof Chart === 'undefined') {
-            renderEmptyChart('dailyUsageChart', 'ไม่สามารถแสดงกราฟได้');
+            renderEmptyChart('dailyUsageChart', t('dashboard.chartError'));
             return;
         }
-        renderLineChart('dailyUsageChart', labels, values, 'จำนวนการสนทนา', '#A52A1D');
+        renderLineChart('dailyUsageChart', labels, values, t('dashboard.chatCountLabel'), '#A52A1D');
     } catch (error) {
         console.error('[Dashboard] Failed to load daily usage chart:', error);
-        renderEmptyChart('dailyUsageChart', 'ไม่สามารถโหลดข้อมูลได้');
+        renderEmptyChart('dailyUsageChart', t('dashboard.cannotLoad'));
     }
 }
 
@@ -216,18 +327,18 @@ async function loadDailySearchesChart() {
         const values = result.data.map((item) => item.count);
 
         if (labels.length === 0) {
-            renderEmptyChart('dailySearchesChart', 'ยังไม่มีข้อมูลการค้นหา');
+            renderEmptyChart('dailySearchesChart', t('dashboard.noSearchData'));
             return;
         }
 
         if (typeof Chart === 'undefined') {
-            renderEmptyChart('dailySearchesChart', 'ไม่สามารถแสดงกราฟได้');
+            renderEmptyChart('dailySearchesChart', t('dashboard.chartError'));
             return;
         }
-        renderBarChart('dailySearchesChart', labels, values, 'จำนวนการค้นหา', '#A52A1D');
+        renderBarChart('dailySearchesChart', labels, values, t('dashboard.searchCountLabel'), '#A52A1D');
     } catch (error) {
         console.error('[Dashboard] Failed to load daily searches chart:', error);
-        renderEmptyChart('dailySearchesChart', 'ไม่สามารถโหลดข้อมูลได้');
+        renderEmptyChart('dailySearchesChart', t('dashboard.cannotLoad'));
     }
 }
 
@@ -240,18 +351,18 @@ async function loadHourlyUsageChart() {
         const values = result.data.map((item) => item.count);
 
         if (labels.length === 0) {
-            renderEmptyChart('hourlyUsageChart', 'ยังไม่มีข้อมูลการใช้งาน');
+            renderEmptyChart('hourlyUsageChart', t('dashboard.noUsageData'));
             return;
         }
 
         if (typeof Chart === 'undefined') {
-            renderEmptyChart('hourlyUsageChart', 'ไม่สามารถแสดงกราฟได้');
+            renderEmptyChart('hourlyUsageChart', t('dashboard.chartError'));
             return;
         }
-        renderLineChart('hourlyUsageChart', labels, values, 'จำนวนการสนทนา', '#A52A1D');
+        renderLineChart('hourlyUsageChart', labels, values, t('dashboard.chatCountLabel'), '#A52A1D');
     } catch (error) {
         console.error('[Dashboard] Failed to load hourly usage chart:', error);
-        renderEmptyChart('hourlyUsageChart', 'ไม่สามารถโหลดข้อมูลได้');
+        renderEmptyChart('hourlyUsageChart', t('dashboard.cannotLoad'));
     }
 }
 
@@ -260,22 +371,25 @@ async function loadTopSearchesChart() {
         console.log('[Dashboard] Loading top searches...');
         const result = await getDashboardTopSearches(5);
         console.log('[Dashboard] Top searches received:', result);
-        const labels = result.items.map((item) => item.keyword || item.question || '');
+        const isEn = typeof getCurrentLanguage === 'function' && getCurrentLanguage() === 'en';
+        const labels = result.items.map((item) =>
+            isEn && item.keyword_en ? item.keyword_en : (item.keyword || item.question || '')
+        );
         const values = result.items.map((item) => item.count || 0);
 
         if (labels.length === 0) {
-            renderEmptyChart('topSearchesChart', 'ยังไม่มีข้อมูลการค้นหา');
+            renderEmptyChart('topSearchesChart', t('dashboard.noSearchData'));
             return;
         }
 
         if (typeof Chart === 'undefined') {
-            renderEmptyChart('topSearchesChart', 'ไม่สามารถแสดงกราฟได้');
+            renderEmptyChart('topSearchesChart', t('dashboard.chartError'));
             return;
         }
-        renderHorizontalBarChart('topSearchesChart', labels, values, 'จำนวนการค้นหา', '#A52A1D');
+        renderHorizontalBarChart('topSearchesChart', labels, values, t('dashboard.searchCountLabel'), '#A52A1D');
     } catch (error) {
         console.error('[Dashboard] Failed to load top searches chart:', error);
-        renderEmptyChart('topSearchesChart', 'ไม่สามารถโหลดข้อมูลได้');
+        renderEmptyChart('topSearchesChart', t('dashboard.cannotLoad'));
     }
 }
 
@@ -289,18 +403,18 @@ async function loadSourceBreakdownChart() {
         const values = Object.values(sources);
 
         if (labels.length === 0) {
-            renderEmptyChart('sourceBreakdownChart', 'ยังไม่มีข้อมูลแหล่งที่มา');
+            renderEmptyChart('sourceBreakdownChart', t('dashboard.noSourceData'));
             return;
         }
 
         if (typeof Chart === 'undefined') {
-            renderEmptyChart('sourceBreakdownChart', 'ไม่สามารถแสดงกราฟได้');
+            renderEmptyChart('sourceBreakdownChart', t('dashboard.chartError'));
             return;
         }
         renderDoughnutChart('sourceBreakdownChart', labels, values);
     } catch (error) {
         console.error('[Dashboard] Failed to load source breakdown chart:', error);
-        renderEmptyChart('sourceBreakdownChart', 'ไม่สามารถโหลดข้อมูลได้');
+        renderEmptyChart('sourceBreakdownChart', t('dashboard.cannotLoad'));
     }
 }
 
@@ -362,7 +476,7 @@ function renderBarChart(canvasId, labels, values, label, color) {
     const canvas = document.getElementById(canvasId);
     if (!canvas) return;
     if (typeof Chart === 'undefined') {
-        renderEmptyChart(canvasId, 'ไม่สามารถแสดงกราฟได้');
+        renderEmptyChart(canvasId, t('dashboard.chartError'));
         return;
     }
 
@@ -410,7 +524,7 @@ function renderLineChart(canvasId, labels, values, label, color) {
     const canvas = document.getElementById(canvasId);
     if (!canvas) return;
     if (typeof Chart === 'undefined') {
-        renderEmptyChart(canvasId, 'ไม่สามารถแสดงกราฟได้');
+        renderEmptyChart(canvasId, t('dashboard.chartError'));
         return;
     }
 
@@ -464,7 +578,7 @@ function renderHorizontalBarChart(canvasId, labels, values, label, color) {
     const canvas = document.getElementById(canvasId);
     if (!canvas) return;
     if (typeof Chart === 'undefined') {
-        renderEmptyChart(canvasId, 'ไม่สามารถแสดงกราฟได้');
+        renderEmptyChart(canvasId, t('dashboard.chartError'));
         return;
     }
 
@@ -513,7 +627,7 @@ function renderDoughnutChart(canvasId, labels, values) {
     const canvas = document.getElementById(canvasId);
     if (!canvas) return;
     if (typeof Chart === 'undefined') {
-        renderEmptyChart(canvasId, 'ไม่สามารถแสดงกราฟได้');
+        renderEmptyChart(canvasId, t('dashboard.chartError'));
         return;
     }
 
@@ -566,7 +680,8 @@ function renderDoughnutChart(canvasId, labels, values) {
 
 function formatNumber(value) {
     const num = Number(value) || 0;
-    return num.toLocaleString('th-TH');
+    const locale = typeof getCurrentLanguage === 'function' && getCurrentLanguage() === 'en' ? 'en-US' : 'th-TH';
+    return num.toLocaleString(locale);
 }
 
 function hexToRgba(hex, alpha) {
@@ -581,8 +696,9 @@ function updateLastUpdatedTime() {
     const el = document.getElementById('last-updated');
     if (!el) return;
     const now = new Date();
-    const time = now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    el.textContent = `อัปเดตล่าสุด: ${time}`;
+    const locale = typeof getCurrentLanguage === 'function' && getCurrentLanguage() === 'en' ? 'en-US' : 'th-TH';
+    const time = now.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    el.textContent = `${t('dashboard.lastUpdatedPrefix')} ${time}`;
 }
 
 // ===============================

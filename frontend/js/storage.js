@@ -20,9 +20,19 @@ function loadChats() {
             "chatHistory"
         );
 
-    if (!data) return;
+    if (!data) {
+        if (typeof renderHistory === 'function') renderHistory();
+        return;
+    }
 
-    chatHistory = JSON.parse(data);
+    try {
+        const parsed = JSON.parse(data);
+        chatHistory = Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+        chatHistory = [];
+    }
 
-    renderHistory();
+    if (typeof renderHistory === 'function') {
+        renderHistory();
+    }
 }

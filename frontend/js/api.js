@@ -37,7 +37,7 @@ async function fetchWithTimeout(url, options, timeoutMs) {
     }
 }
 
-async function askAI(question, sessionId) {
+async function askAI(question, sessionId, language = 'auto') {
     for (const url of API_URL_CANDIDATES) {
         try {
             const response = await fetchWithTimeout(
@@ -49,7 +49,8 @@ async function askAI(question, sessionId) {
                     },
                     body: JSON.stringify({
                         question,
-                        session_id: sessionId
+                        session_id: sessionId,
+                        language
                     })
                 },
                 REQUEST_TIMEOUT_MS
@@ -95,6 +96,41 @@ async function getHistory(sessionId) {
     }
 
     throw new Error('Unable to load history');
+}
+
+async function deleteSessionHistory(sessionId) {
+    if (!sessionId) return { deleted: 0 };
+    for (const url of API_URL_CANDIDATES) {
+        try {
+            const response = await fetchWithTimeout(
+                url.replace(/\/ask$/, `/history/${encodeURIComponent(sessionId)}`),
+                { method: 'DELETE' },
+                REQUEST_TIMEOUT_MS
+            );
+
+            if (!response.ok) continue;
+            return await response.json();
+        } catch (_) {}
+    }
+
+    throw new Error('Unable to delete session history');
+}
+
+async function clearAllServerHistory() {
+    for (const url of API_URL_CANDIDATES) {
+        try {
+            const response = await fetchWithTimeout(
+                url.replace(/\/ask$/, '/history'),
+                { method: 'DELETE' },
+                REQUEST_TIMEOUT_MS
+            );
+
+            if (!response.ok) continue;
+            return await response.json();
+        } catch (_) {}
+    }
+
+    throw new Error('Unable to clear chat history');
 }
 
 async function getDashboardStats() {
@@ -197,4 +233,22 @@ async function getDashboardAnswerSources() {
     }
 
     throw new Error('Unable to load answer sources');
+}
+
+async function getAiStatus(refresh = false) {
+    const query = refresh ? '?refresh=true' : '';
+    for (const url of API_URL_CANDIDATES) {
+        try {
+            const response = await fetchWithTimeout(
+                `${url.replace(/\/ask$/, '/ai-status')}${query}`,
+                {},
+                REQUEST_TIMEOUT_MS
+            );
+
+            if (!response.ok) continue;
+            return await response.json();
+        } catch (_) {}
+    }
+
+    throw new Error('Unable to load AI status');
 }

@@ -20,6 +20,11 @@ async function loadHotSearch() {
 
         container.innerHTML = '';
 
+        if (!result.items || result.items.length === 0) {
+            container.innerHTML = `<p>${t('hotsearch.empty')}</p>`;
+            return;
+        }
+
         result.items.forEach(item => {
 
             const card =
@@ -29,10 +34,16 @@ async function loadHotSearch() {
                 'hotsearch-item'
             );
 
-            card.innerHTML = `
-                <span>${item.keyword}</span>
-                <span>${item.count} ครั้ง</span>
-            `;
+            const isEn = typeof getCurrentLanguage === 'function' && getCurrentLanguage() === 'en';
+            const label = isEn && item.keyword_en ? item.keyword_en : item.keyword;
+
+            const labelSpan = document.createElement('span');
+            labelSpan.textContent = label;
+            const countSpan = document.createElement('span');
+            countSpan.textContent = `${item.count} ${t('hotsearch.timesSuffix')}`;
+
+            card.appendChild(labelSpan);
+            card.appendChild(countSpan);
 
             container.appendChild(card);
         });
@@ -42,6 +53,6 @@ async function loadHotSearch() {
         console.error(error);
 
         container.innerHTML =
-            '<p>ไม่สามารถโหลดข้อมูลได้</p>';
+            `<p>${t('hotsearch.loadError')}</p>`;
     }
 }

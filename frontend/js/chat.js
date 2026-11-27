@@ -8,14 +8,6 @@
 
 let currentChat = null;
 
-const quickPrompts = [
-    "รถสตาร์ทไม่ติด ควรเช็คจุดไหนก่อน",
-    "ไฟเครื่องโชว์ ขับต่อได้ไหม",
-    "แอร์ไม่เย็น น่าจะเสียที่อะไร",
-    "รถสั่นตอนออกตัว เกิดจากอะไร",
-    "เบรกแล้วมีเสียงดัง ต้องเช็คอะไร",
-];
-
 // ===============================
 // สร้างห้องใหม่
 // ===============================
@@ -23,19 +15,21 @@ function createNewChat() {
     console.log("CREATE NEW CHAT");
     currentChat = {
         id: Date.now(),
+        updatedAt: Date.now(),
         sessionId: crypto.randomUUID(),
         title: "",
+        isFavorite: false,
         messages: []
     };
     const chatArea = document.getElementById('chat-area');
     if (!chatArea) return;
     chatArea.innerHTML = '';
 
-    const welcomeMessage = `สวัสดีครับ ผมเป็นช่างที่ปรึกษาสำหรับช่างหน้างาน
-    ส่งอาการและข้อมูลที่ตรวจมาแล้วได้เลย เดี๋ยวผมช่วยวางแผนเช็กก่อนซ่อมให้เป็นขั้นตอน`;
+    const welcomeMessage = t('chat.welcome');
 
     const welcomeBubble = document.createElement('div');
     welcomeBubble.classList.add('bot-message');
+    welcomeBubble.dataset.welcomeBubble = 'true';
 
     welcomeBubble.innerHTML = welcomeMessage.replace(/\n/g, '<br>');
 
@@ -43,10 +37,27 @@ function createNewChat() {
 
     currentChat.messages.push({
         role: 'bot',
-        content: welcomeMessage
+        content: welcomeMessage,
+        isWelcome: true
     });
 
     renderQuickPrompts();
+}
+
+function refreshChatLanguage() {
+    renderQuickPrompts();
+
+    if (!currentChat) return;
+    const hasOnlyWelcome =
+        currentChat.messages.length === 1 && currentChat.messages[0].isWelcome;
+    if (!hasOnlyWelcome) return;
+
+    const updatedWelcome = t('chat.welcome');
+    currentChat.messages[0].content = updatedWelcome;
+    const welcomeBubble = document.querySelector('#chat-area [data-welcome-bubble="true"]');
+    if (welcomeBubble) {
+        welcomeBubble.innerHTML = updatedWelcome.replace(/\n/g, '<br>');
+    }
 }
 
 // ===============================
@@ -85,10 +96,12 @@ function appendMessage(role, content) {
 // ส่งข้อความไป Backend
 // ===============================
 async function sendMessage(message) {
+    const language = typeof getCurrentLanguage === 'function' ? getCurrentLanguage() : 'auto';
     const result =
         await askAI(
             message,
-            currentChat.sessionId
+            currentChat.sessionId,
+            language
         );
 
     return result.answer;
@@ -135,6 +148,7 @@ function initChat() {
         // ------------------
         // สร้างหัวข้อ History
         // ------------------
+        currentChat.updatedAt = Date.now();
         if (currentChat.title === '') {
             currentChat.title =
                 message.length > 20
@@ -146,6 +160,8 @@ function initChat() {
                 setActiveHistory(
                     currentChat.id
             );
+        } else {
+            renderHistory();
         }
         saveChats();
 
@@ -190,8 +206,13 @@ function initChat() {
                     role: 'bot',
                     content: botReply
                 });
+                currentChat.updatedAt = Date.now();
 
                 saveChats();
+
+                if (typeof refreshAiLimitStatus === 'function') {
+                    refreshAiLimitStatus(false);
+                }
 
             }
             catch(error){
@@ -200,7 +221,7 @@ function initChat() {
 
                 appendMessage(
                     'bot',
-                    'เชื่อมต่อ Backend ไม่สำเร็จ'
+                    t('chat.backendError')
                 );
 
                 console.error(error);
@@ -247,7 +268,8 @@ function renderQuickPrompts() {
 
     container.innerHTML = '';
 
-    quickPrompts.forEach(prompt => {
+    const prompts = t('chat.quickPrompts');
+    prompts.forEach(prompt => {
 
         const button =
             document.createElement('button');

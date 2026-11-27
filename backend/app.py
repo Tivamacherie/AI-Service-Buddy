@@ -76,7 +76,7 @@ def create_app() -> Flask:
                 https_url = request.url.replace("http://", "https://", 1)
                 return redirect(https_url, code=301)
 
-        api_paths = ("/ask", "/history", "/top-searches", "/dashboard/")
+        api_paths = ("/ask", "/history", "/top-searches", "/dashboard/", "/ai-status")
         if request.path.startswith(api_paths) and not ensure_database():
             return jsonify({"error": "database unavailable"}), 503
 
@@ -94,7 +94,7 @@ def create_app() -> Flask:
             response.headers["Vary"] = "Origin"
 
         response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
-        response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+        response.headers["Access-Control-Allow-Methods"] = "GET, POST, DELETE, OPTIONS"
 
         # Security headers for production readiness.
         response.headers["X-Content-Type-Options"] = "nosniff"

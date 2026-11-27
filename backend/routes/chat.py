@@ -3,7 +3,13 @@ import uuid
 
 from flask import Blueprint, jsonify, request
 
-from rag.generator import generate_answer
+from rag.generator import (
+    consume_last_call_meta,
+    detect_question_language,
+    generate_answer,
+    get_ai_limit_status,
+    resolve_response_language,
+)
 from rag.retriever import retrieve_context
 from storage.qa_store import (
     clear_chat_history,
@@ -14,10 +20,12 @@ from storage.qa_store import (
     get_daily_usage,
     get_dashboard_stats,
     get_hourly_usage,
+    get_llm_usage_summary,
     get_recent_turns,
     get_similar_qa,
     get_top_search_sources,
     get_top_searches,
+    record_llm_usage,
     save_chat_turn,
 )
 
@@ -51,6 +59,18 @@ def _normalize_source_limit(value: object, default: int = 20) -> int:
     return min(max(parsed, 1), 50)
 
 
+def _is_answer_language_compatible(answer: str, question: str, response_mode: str) -> bool:
+    ans_lang = detect_question_language(answer)
+    if response_mode == "th":
+        return ans_lang == "th"
+    if response_mode == "en":
+        return ans_lang != "th"
+    q_lang = detect_question_language(question)
+    if q_lang == "neutral":
+        return True
+    return ans_lang == q_lang
+
+
 @chat_bp.post("/ask")
 def ask():
     payload = request.get_json(silent=True) or {}
@@ -58,6 +78,9 @@ def ask():
     session_id = (payload.get("session_id") or "").strip() or str(uuid.uuid4())
     top_k = _normalize_top_k(payload.get("top_k"), default=3)
     force_fresh = bool(payload.get("force_fresh", False))
+    language = (payload.get("language") or "auto").strip().lower()
+    if language not in {"th", "en", "auto"}:
+        language = "auto"
 
     if not question:
         return jsonify({"error": "question is required"}), 400
@@ -69,10 +92,19 @@ def ask():
 
     conversation_history = get_recent_turns(session_id=session_id, limit=8)
     similar_qa = get_similar_qa(question=question, limit=3)
+    response_mode = resolve_response_language(question=question, preferred_language=language)
 
     source = "cloud-llm"
     if not force_fresh and ENABLE_FAST_REUSE:
-        best = get_best_similar_answer(question=question, min_score=FAST_REUSE_MIN_SCORE)
+        candidate_best = get_best_similar_answer(question=question, min_score=FAST_REUSE_MIN_SCORE)
+        if candidate_best and _is_answer_language_compatible(
+            candidate_best.get("answer") or "",
+            question=question,
+            response_mode=response_mode,
+        ):
+            best = candidate_best
+        else:
+            best = None
     else:
         best = None
 
@@ -85,7 +117,19 @@ def ask():
             context_chunks=context_chunks,
             conversation_history=conversation_history,
             similar_qa=similar_qa,
+            language=language,
         )
+        call_meta = consume_last_call_meta()
+        if call_meta:
+            record_llm_usage(
+                session_id=session_id,
+                model=str(call_meta.get("model") or ""),
+                prompt_tokens=int(call_meta.get("prompt_tokens") or 0),
+                completion_tokens=int(call_meta.get("completion_tokens") or 0),
+                total_tokens=int(call_meta.get("total_tokens") or 0),
+                status=str(call_meta.get("status") or "ok"),
+                http_status=int(call_meta.get("http_status") or 0),
+            )
         if (
             best
             and (best.get("answer") or "").strip()
@@ -93,6 +137,9 @@ def ask():
                 answer.startswith("เรียก Cloud LLM ไม่สำเร็จ")
                 or answer.startswith("เชื่อมต่อ Cloud LLM ไม่สำเร็จ")
                 or answer.startswith("เกิดข้อผิดพลาดระหว่างเรียก Cloud LLM")
+                or answer.startswith("Cloud LLM request failed")
+                or answer.startswith("Failed to connect to Cloud LLM")
+                or answer.startswith("An error occurred while calling Cloud LLM")
             )
         ):
             answer = (best.get("answer") or "").strip()
@@ -192,3 +239,11 @@ def dashboard_top_searches():
 def dashboard_answer_sources():
     sources = get_answer_sources()
     return jsonify(sources)
+
+
+@chat_bp.get("/ai-status")
+def ai_status():
+    force_refresh = request.args.get("refresh", "").strip().lower() in {"1", "true", "yes"}
+    usage_summary = get_llm_usage_summary()
+    status_payload = get_ai_limit_status(usage_summary=usage_summary, force_refresh=force_refresh)
+    return jsonify(status_payload)
